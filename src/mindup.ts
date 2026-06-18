@@ -1,10 +1,3 @@
-declare const define;
-declare const ebg;
-declare const $;
-declare const dojo: Dojo;
-declare const _;
-declare const g_gamethemeurl;
-
 const ANIMATION_MS = 500;
 const ACTION_TIMER_DURATION = 5;
 
@@ -19,6 +12,8 @@ class MindUp implements MindUpGame {
     private tableCenter: TableCenter;
     private playersTables: PlayerTable[] = [];
     private roundCounter: Counter;
+
+    public bga: Bga;
     
     private TOOLTIP_DELAY = document.body.classList.contains('touch-device') ? 1500 : undefined;
 
@@ -40,7 +35,7 @@ class MindUp implements MindUpGame {
 
     public setup(gamedatas: MindUpGamedatas) {
         log( "Starting game setup" );
-        (this as any).bga.gameArea.getElement().insertAdjacentHTML('beforeend', `
+        this.bga.gameArea.getElement().insertAdjacentHTML('beforeend', `
             <div id="table">
                 <div id="round-counter-row">
                     <div id="round-counter-block">${_("Round number:")} <span id="round-counter"></span> / 3</div>
@@ -117,10 +112,10 @@ class MindUp implements MindUpGame {
     //
     public onUpdateActionButtons(stateName: string, args: any) {
         if (stateName === 'chooseCard') {
-            if (!(this as any).isCurrentPlayerActive() && Object.keys(this.gamedatas.players).includes(''+this.getPlayerId())) { // ignore spectators
-                (this as any).bga.statusBar.addActionButton(
+            if (!this.bga.players.isCurrentPlayerActive() && Object.keys(this.gamedatas.players).includes(''+this.getPlayerId())) { // ignore spectators
+                this.bga.statusBar.addActionButton(
                     _("I changed my mind"), 
-                    () => (this as any).bga.actions.performAction('actCancelChooseCard', null, { checkAction: false }), 
+                    () => this.bga.actions.performAction('actCancelChooseCard', null, { checkAction: false }), 
                     { color: 'secondary' }
                 );
             }
@@ -134,14 +129,14 @@ class MindUp implements MindUpGame {
     ///////////////////////////////////////////////////
 
     public setTooltip(id: string, html: string) {
-        (this as any).addTooltipHtml(id, html, this.TOOLTIP_DELAY);
+        this.bga.gameui.addTooltipHtml(id, html, this.TOOLTIP_DELAY);
     }
     public setTooltipToClass(className: string, html: string) {
-        (this as any).addTooltipHtmlToClass(className, html, this.TOOLTIP_DELAY);
+        this.bga.gameui.addTooltipHtmlToClass(className, html, this.TOOLTIP_DELAY);
     }
 
     public getPlayerId(): number {
-        return Number((this as any).player_id);
+        return this.bga.players.getCurrentPlayerId();
     }
 
     public getPlayer(playerId: number): MindUpPlayer {
@@ -158,7 +153,7 @@ class MindUp implements MindUpGame {
 
     private getOrderedPlayers(gamedatas: MindUpGamedatas) {
         const players = Object.values(gamedatas.players).sort((a, b) => a.playerNo - b.playerNo);
-        const playerIndex = players.findIndex(player => Number(player.id) === Number((this as any).player_id));
+        const playerIndex = players.findIndex(player => Number(player.id) === this.bga.players.getCurrentPlayerId());
         const orderedPlayers = playerIndex > 0 ? [...players.slice(playerIndex), ...players.slice(0, playerIndex)] : players;
         return orderedPlayers;
     }
@@ -177,11 +172,11 @@ class MindUp implements MindUpGame {
     }
 
     private setScore(playerId: number, score: number) {
-        (this as any).scoreCtrl[playerId]?.toValue(score);
+        this.bga.playerPanels.getScoreCounter(playerId).toValue(score);
     }
 
     public onHandCardClick(card: Card): void {
-        (this as any).bga.actions.performAction('actChooseCard', { id: card.id }, { checkAction: false });
+        this.bga.actions.performAction('actChooseCard', { id: card.id }, { checkAction: false });
     }
 
     ///////////////////////////////////////////////////
@@ -293,8 +288,7 @@ class MindUp implements MindUpGame {
     }
 
     /* This enable to inject translatable styled things to logs or action bar */
-    /* @Override */
-    public format_string_recursive(log: string, args: any) {
+    public bgaFormatText(log: string, args: any) {
         try {
             if (log && args && !args.processed) {
 
@@ -318,6 +312,6 @@ class MindUp implements MindUpGame {
         } catch (e) {
             console.error(log,args,"Exception thrown", e.stack);
         }
-        return (this as any).inherited(arguments);
+        return { log, args };
     }
 }

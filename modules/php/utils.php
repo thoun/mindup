@@ -73,15 +73,15 @@ trait UtilTrait {
     }
 
     function getPlayerName(int $playerId) {
-        return self::getUniqueValueFromDB("SELECT player_name FROM player WHERE player_id = $playerId");
+        return $this->getPlayerNameById($playerId);
     }
 
     function getPlayerScore(int $playerId) {
-        return intval($this->getUniqueValueFromDB("SELECT player_score FROM player where `player_id` = $playerId"));
+        return $this->bga->playerScore->get($playerId);
     }
 
     function getPlayerScoreAux(int $playerId) {
-        return intval($this->getUniqueValueFromDB("SELECT player_score_aux FROM player where `player_id` = $playerId"));
+        return $this->bga->playerScoreAux->get($playerId);
     }
 
     function getPlayerSelectedCard(int $playerId) {
@@ -263,7 +263,7 @@ trait UtilTrait {
     function updatePlayerScore(int $playerId, array $costs, array $objectives) {
         $roundScore = $this->getPlayerScoreDetails($playerId, $costs, $objectives)['roundScore'];
 
-        $this->DbQuery("UPDATE player SET `player_score_aux` = $roundScore WHERE `player_id` = $playerId");
+        $this->bga->playerScoreAux->set($playerId, $roundScore, null);
 
         return $this->getPlayerScore($playerId) + $roundScore;
     }
@@ -302,7 +302,7 @@ trait UtilTrait {
         $usedLetters = array_merge($usedLetters, $selectedLetters);
         $this->setGlobalVariable(USED_LETTERS, $usedLetters);
 
-        self::notifyAllPlayers('newObjectives', $firstRound ? '' : clienttranslate('Bonus objective cards have been changed'), [
+        $this->bga->notify->all('newObjectives', $firstRound ? '' : clienttranslate('Bonus objective cards have been changed'), [
             'objectives' => $objectives,
         ]);
     }

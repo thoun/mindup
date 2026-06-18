@@ -247,8 +247,8 @@ class MindUp extends Table {
 
             $this->setPlayerSelectedCard($playerId, $id);
 
-            // Make sure player is in a non blocking status for role turn
-            $this->gamestate->setPlayerNonMultiactive( $active_player, 'next');
+            // Finish the multiactive state using the transition defined for state 30.
+            $this->gamestate->setPlayerNonMultiactive( $active_player, 'end');
             
             return;
         }

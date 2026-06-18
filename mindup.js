@@ -2166,7 +2166,7 @@ var MindUp = /** @class */ (function () {
     MindUp.prototype.onUpdateActionButtons = function (stateName, args) {
         var _this = this;
         if (stateName === 'chooseCard') {
-            if (!this.isCurrentPlayerActive() && Object.keys(this.gamedatas.players).includes('' + this.getPlayerId())) { // ignore spectators
+            if (!this.bga.players.isCurrentPlayerActive() && Object.keys(this.gamedatas.players).includes('' + this.getPlayerId())) { // ignore spectators
                 this.bga.statusBar.addActionButton(_("I changed my mind"), function () { return _this.bga.actions.performAction('actCancelChooseCard', null, { checkAction: false }); }, { color: 'secondary' });
             }
         }
@@ -2175,13 +2175,13 @@ var MindUp = /** @class */ (function () {
     //// Utility methods
     ///////////////////////////////////////////////////
     MindUp.prototype.setTooltip = function (id, html) {
-        this.addTooltipHtml(id, html, this.TOOLTIP_DELAY);
+        this.bga.gameui.addTooltipHtml(id, html, this.TOOLTIP_DELAY);
     };
     MindUp.prototype.setTooltipToClass = function (className, html) {
-        this.addTooltipHtmlToClass(className, html, this.TOOLTIP_DELAY);
+        this.bga.gameui.addTooltipHtmlToClass(className, html, this.TOOLTIP_DELAY);
     };
     MindUp.prototype.getPlayerId = function () {
-        return Number(this.player_id);
+        return this.bga.players.getCurrentPlayerId();
     };
     MindUp.prototype.getPlayer = function (playerId) {
         return Object.values(this.gamedatas.players).find(function (player) { return Number(player.id) == playerId; });
@@ -2196,7 +2196,7 @@ var MindUp = /** @class */ (function () {
     MindUp.prototype.getOrderedPlayers = function (gamedatas) {
         var _this = this;
         var players = Object.values(gamedatas.players).sort(function (a, b) { return a.playerNo - b.playerNo; });
-        var playerIndex = players.findIndex(function (player) { return Number(player.id) === Number(_this.player_id); });
+        var playerIndex = players.findIndex(function (player) { return Number(player.id) === _this.bga.players.getCurrentPlayerId(); });
         var orderedPlayers = playerIndex > 0 ? __spreadArray(__spreadArray([], players.slice(playerIndex), true), players.slice(0, playerIndex), true) : players;
         return orderedPlayers;
     };
@@ -2212,8 +2212,7 @@ var MindUp = /** @class */ (function () {
         this.playersTables.push(table);
     };
     MindUp.prototype.setScore = function (playerId, score) {
-        var _a;
-        (_a = this.scoreCtrl[playerId]) === null || _a === void 0 ? void 0 : _a.toValue(score);
+        this.bga.playerPanels.getScoreCounter(playerId).toValue(score);
     };
     MindUp.prototype.onHandCardClick = function (card) {
         this.bga.actions.performAction('actChooseCard', { id: card.id }, { checkAction: false });
@@ -2310,8 +2309,7 @@ var MindUp = /** @class */ (function () {
         this.tableCenter.changeObjectives(args.objectives);
     };
     /* This enable to inject translatable styled things to logs or action bar */
-    /* @Override */
-    MindUp.prototype.format_string_recursive = function (log, args) {
+    MindUp.prototype.bgaFormatText = function (log, args) {
         try {
             if (log && args && !args.processed) {
                 ['scoredCard', 'cardOver', 'cardUnder', 'addedCard'].forEach(function (attr) {
@@ -2333,7 +2331,7 @@ var MindUp = /** @class */ (function () {
         catch (e) {
             console.error(log, args, "Exception thrown", e.stack);
         }
-        return this.inherited(arguments);
+        return { log: log, args: args };
     };
     return MindUp;
 }());
