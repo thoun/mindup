@@ -643,11 +643,8 @@ body > .card {
   border-style: solid;
 }
 
-.player-board {
-  background-color: white;
-}
-.player-board.spectator-mode * {
-  background: white !important;
+html[data-theme=light] .player-board {
+  --game-bga-player-panel-background: white;
 }
 
 .counters {
