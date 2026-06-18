@@ -1,4 +1,7 @@
-class TableCenter {
+import { LineStock, SlotStock } from './libs';
+import { ObjectivesManager } from './objectives';
+
+export class TableCenter {
     public playerCards: SlotStock<Card>;
     public tableOver: SlotStock<Card>;
     public tableUnder: SlotStock<Card>;

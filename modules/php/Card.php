@@ -1,6 +1,10 @@
 <?php
 
-require_once(__DIR__.'/../constants.inc.php');
+declare(strict_types=1);
+
+namespace Bga\Games\Mindup;
+
+require_once __DIR__ . '/constants.inc.php';
 
 
 class Card {
@@ -8,10 +12,10 @@ class Card {
     public int $id;
     public string $location;
     public int $locationArg;
-    public /*int|null*/ $number;
-    public /*int|null*/ $color;
-    public /*int|null*/ $points;
-    public /*int|null*/ $playerId;
+    public ?int $number = null;
+    public ?int $color = null;
+    public ?int $points = null;
+    public ?int $playerId = null;
 
     public function __construct($dbCard) {
         $CARD_COLORS = [
@@ -92,8 +96,8 @@ class Card {
         $this->points = $this->number ? $POINTS[($this->number - ($this->number >= 31 ? 0 : 1)) % 6] : null;
     } 
 
-    public static function onlyId(?Card $card) {
-        if ($card == null) {
+    public static function onlyId(?Card $card): ?Card {
+        if ($card === null) {
             return null;
         }
 
@@ -101,11 +105,11 @@ class Card {
             'card_id' => $card->id,
             'card_location' => $card->location,
             'card_location_arg' => $card->locationArg,
-        ], null);
+        ]);
     }
 
-    public static function onlyIds(array $cards) {
-        return array_map(fn($card) => self::onlyId($card), $cards);
+    public static function onlyIds(array $cards): array {
+        return array_map(self::onlyId(...), $cards);
     }
 }
 

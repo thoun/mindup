@@ -1,284 +1,3 @@
-var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
-    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
-        if (ar || !(i in from)) {
-            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
-            ar[i] = from[i];
-        }
-    }
-    return to.concat(ar || Array.prototype.slice.call(from));
-};
-var DEFAULT_ZOOM_LEVELS = [0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
-function throttle(callback, delay) {
-    var last;
-    var timer;
-    return function () {
-        var context = this;
-        var now = +new Date();
-        var args = arguments;
-        if (last && now < last + delay) {
-            clearTimeout(timer);
-            timer = setTimeout(function () {
-                last = now;
-                callback.apply(context, args);
-            }, delay);
-        }
-        else {
-            last = now;
-            callback.apply(context, args);
-        }
-    };
-}
-var advThrottle = function (func, delay, options) {
-    if (options === void 0) { options = { leading: true, trailing: false }; }
-    var timer = null, lastRan = null, trailingArgs = null;
-    return function () {
-        var args = [];
-        for (var _i = 0; _i < arguments.length; _i++) {
-            args[_i] = arguments[_i];
-        }
-        if (timer) { //called within cooldown period
-            lastRan = this; //update context
-            trailingArgs = args; //save for later
-            return;
-        }
-        if (options.leading) { // if leading
-            func.call.apply(// if leading
-            func, __spreadArray([this], args, false)); //call the 1st instance
-        }
-        else { // else it's trailing
-            lastRan = this; //update context
-            trailingArgs = args; //save for later
-        }
-        var coolDownPeriodComplete = function () {
-            if (options.trailing && trailingArgs) { // if trailing and the trailing args exist
-                func.call.apply(// if trailing and the trailing args exist
-                func, __spreadArray([lastRan], trailingArgs, false)); //invoke the instance with stored context "lastRan"
-                lastRan = null; //reset the status of lastRan
-                trailingArgs = null; //reset trailing arguments
-                timer = setTimeout(coolDownPeriodComplete, delay); //clear the timout
-            }
-            else {
-                timer = null; // reset timer
-            }
-        };
-        timer = setTimeout(coolDownPeriodComplete, delay);
-    };
-};
-var ZoomManager = /** @class */ (function () {
-    /**
-     * Place the settings.element in a zoom wrapper and init zoomControls.
-     *
-     * @param settings: a `ZoomManagerSettings` object
-     */
-    function ZoomManager(settings) {
-        var _this = this;
-        var _a, _b, _c, _d, _e, _f;
-        this.settings = settings;
-        if (!settings.element) {
-            throw new DOMException('You need to set the element to wrap in the zoom element');
-        }
-        this._zoomLevels = (_a = settings.zoomLevels) !== null && _a !== void 0 ? _a : DEFAULT_ZOOM_LEVELS;
-        this._zoom = this.settings.defaultZoom || 1;
-        if (this.settings.localStorageZoomKey) {
-            var zoomStr = localStorage.getItem(this.settings.localStorageZoomKey);
-            if (zoomStr) {
-                this._zoom = Number(zoomStr);
-            }
-        }
-        this.wrapper = document.createElement('div');
-        this.wrapper.id = 'bga-zoom-wrapper';
-        this.wrapElement(this.wrapper, settings.element);
-        this.wrapper.appendChild(settings.element);
-        settings.element.classList.add('bga-zoom-inner');
-        if ((_b = settings.smooth) !== null && _b !== void 0 ? _b : true) {
-            settings.element.dataset.smooth = 'true';
-            settings.element.addEventListener('transitionend', advThrottle(function () { return _this.zoomOrDimensionChanged(); }, this.throttleTime, { leading: true, trailing: true, }));
-        }
-        if ((_d = (_c = settings.zoomControls) === null || _c === void 0 ? void 0 : _c.visible) !== null && _d !== void 0 ? _d : true) {
-            this.initZoomControls(settings);
-        }
-        if (this._zoom !== 1) {
-            this.setZoom(this._zoom);
-        }
-        this.throttleTime = (_e = settings.throttleTime) !== null && _e !== void 0 ? _e : 100;
-        window.addEventListener('resize', advThrottle(function () {
-            var _a;
-            _this.zoomOrDimensionChanged();
-            if ((_a = _this.settings.autoZoom) === null || _a === void 0 ? void 0 : _a.expectedWidth) {
-                _this.setAutoZoom();
-            }
-        }, this.throttleTime, { leading: true, trailing: true, }));
-        if (window.ResizeObserver) {
-            new ResizeObserver(advThrottle(function () { return _this.zoomOrDimensionChanged(); }, this.throttleTime, { leading: true, trailing: true, })).observe(settings.element);
-        }
-        if ((_f = this.settings.autoZoom) === null || _f === void 0 ? void 0 : _f.expectedWidth) {
-            this.setAutoZoom();
-        }
-    }
-    Object.defineProperty(ZoomManager.prototype, "zoom", {
-        /**
-         * Returns the zoom level
-         */
-        get: function () {
-            return this._zoom;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    Object.defineProperty(ZoomManager.prototype, "zoomLevels", {
-        /**
-         * Returns the zoom levels
-         */
-        get: function () {
-            return this._zoomLevels;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    ZoomManager.prototype.setAutoZoom = function () {
-        var _this = this;
-        var _a, _b, _c;
-        var zoomWrapperWidth = document.getElementById('bga-zoom-wrapper').clientWidth;
-        if (!zoomWrapperWidth) {
-            setTimeout(function () { return _this.setAutoZoom(); }, 200);
-            return;
-        }
-        var expectedWidth = (_a = this.settings.autoZoom) === null || _a === void 0 ? void 0 : _a.expectedWidth;
-        var newZoom = this.zoom;
-        while (newZoom > this._zoomLevels[0] && newZoom > ((_c = (_b = this.settings.autoZoom) === null || _b === void 0 ? void 0 : _b.minZoomLevel) !== null && _c !== void 0 ? _c : 0) && zoomWrapperWidth / newZoom < expectedWidth) {
-            newZoom = this._zoomLevels[this._zoomLevels.indexOf(newZoom) - 1];
-        }
-        if (this._zoom == newZoom) {
-            if (this.settings.localStorageZoomKey) {
-                localStorage.setItem(this.settings.localStorageZoomKey, '' + this._zoom);
-            }
-        }
-        else {
-            this.setZoom(newZoom);
-        }
-    };
-    /**
-     * Sets the available zoomLevels and new zoom to the provided values.
-     * @param zoomLevels the new array of zoomLevels that can be used.
-     * @param newZoom if provided the zoom will be set to this value, if not the last element of the zoomLevels array will be set as the new zoom
-     */
-    ZoomManager.prototype.setZoomLevels = function (zoomLevels, newZoom) {
-        if (!zoomLevels || zoomLevels.length <= 0) {
-            return;
-        }
-        this._zoomLevels = zoomLevels;
-        var zoomIndex = newZoom && zoomLevels.includes(newZoom) ? this._zoomLevels.indexOf(newZoom) : this._zoomLevels.length - 1;
-        this.setZoom(this._zoomLevels[zoomIndex]);
-    };
-    /**
-     * Set the zoom level. Ideally, use a zoom level in the zoomLevels range.
-     * @param zoom zool level
-     */
-    ZoomManager.prototype.setZoom = function (zoom) {
-        var _a, _b, _c, _d;
-        if (zoom === void 0) { zoom = 1; }
-        this._zoom = zoom;
-        if (this.settings.localStorageZoomKey) {
-            localStorage.setItem(this.settings.localStorageZoomKey, '' + this._zoom);
-        }
-        var newIndex = this._zoomLevels.indexOf(this._zoom);
-        (_a = this.zoomInButton) === null || _a === void 0 ? void 0 : _a.classList.toggle('disabled', newIndex === this._zoomLevels.length - 1);
-        (_b = this.zoomOutButton) === null || _b === void 0 ? void 0 : _b.classList.toggle('disabled', newIndex === 0);
-        this.settings.element.style.transform = zoom === 1 ? '' : "scale(".concat(zoom, ")");
-        (_d = (_c = this.settings).onZoomChange) === null || _d === void 0 ? void 0 : _d.call(_c, this._zoom);
-        this.zoomOrDimensionChanged();
-    };
-    /**
-     * Call this method for the browsers not supporting ResizeObserver, everytime the table height changes, if you know it.
-     * If the browsert is recent enough (>= Safari 13.1) it will just be ignored.
-     */
-    ZoomManager.prototype.manualHeightUpdate = function () {
-        if (!window.ResizeObserver) {
-            this.zoomOrDimensionChanged();
-        }
-    };
-    /**
-     * Everytime the element dimensions changes, we update the style. And call the optional callback.
-     * Unsafe method as this is not protected by throttle. Surround with  `advThrottle(() => this.zoomOrDimensionChanged(), this.throttleTime, { leading: true, trailing: true, })` to avoid spamming recomputation.
-     */
-    ZoomManager.prototype.zoomOrDimensionChanged = function () {
-        var _a, _b;
-        this.settings.element.style.width = "".concat(this.wrapper.offsetWidth / this._zoom, "px");
-        this.wrapper.style.height = "".concat(this.settings.element.offsetHeight * this._zoom, "px");
-        (_b = (_a = this.settings).onDimensionsChange) === null || _b === void 0 ? void 0 : _b.call(_a, this._zoom);
-    };
-    /**
-     * Simulates a click on the Zoom-in button.
-     */
-    ZoomManager.prototype.zoomIn = function () {
-        if (this._zoom === this._zoomLevels[this._zoomLevels.length - 1]) {
-            return;
-        }
-        var newIndex = this._zoomLevels.indexOf(this._zoom) + 1;
-        this.setZoom(newIndex === -1 ? 1 : this._zoomLevels[newIndex]);
-    };
-    /**
-     * Simulates a click on the Zoom-out button.
-     */
-    ZoomManager.prototype.zoomOut = function () {
-        if (this._zoom === this._zoomLevels[0]) {
-            return;
-        }
-        var newIndex = this._zoomLevels.indexOf(this._zoom) - 1;
-        this.setZoom(newIndex === -1 ? 1 : this._zoomLevels[newIndex]);
-    };
-    /**
-     * Changes the color of the zoom controls.
-     */
-    ZoomManager.prototype.setZoomControlsColor = function (color) {
-        if (this.zoomControls) {
-            this.zoomControls.dataset.color = color;
-        }
-    };
-    /**
-     * Set-up the zoom controls
-     * @param settings a `ZoomManagerSettings` object.
-     */
-    ZoomManager.prototype.initZoomControls = function (settings) {
-        var _this = this;
-        var _a, _b, _c, _d, _e, _f;
-        this.zoomControls = document.createElement('div');
-        this.zoomControls.id = 'bga-zoom-controls';
-        this.zoomControls.dataset.position = (_b = (_a = settings.zoomControls) === null || _a === void 0 ? void 0 : _a.position) !== null && _b !== void 0 ? _b : 'top-right';
-        this.zoomOutButton = document.createElement('button');
-        this.zoomOutButton.type = 'button';
-        this.zoomOutButton.addEventListener('click', function () { return _this.zoomOut(); });
-        if ((_c = settings.zoomControls) === null || _c === void 0 ? void 0 : _c.customZoomOutElement) {
-            settings.zoomControls.customZoomOutElement(this.zoomOutButton);
-        }
-        else {
-            this.zoomOutButton.classList.add("bga-zoom-out-icon");
-        }
-        this.zoomInButton = document.createElement('button');
-        this.zoomInButton.type = 'button';
-        this.zoomInButton.addEventListener('click', function () { return _this.zoomIn(); });
-        if ((_d = settings.zoomControls) === null || _d === void 0 ? void 0 : _d.customZoomInElement) {
-            settings.zoomControls.customZoomInElement(this.zoomInButton);
-        }
-        else {
-            this.zoomInButton.classList.add("bga-zoom-in-icon");
-        }
-        this.zoomControls.appendChild(this.zoomOutButton);
-        this.zoomControls.appendChild(this.zoomInButton);
-        this.wrapper.appendChild(this.zoomControls);
-        this.setZoomControlsColor((_f = (_e = settings.zoomControls) === null || _e === void 0 ? void 0 : _e.color) !== null && _f !== void 0 ? _f : 'black');
-    };
-    /**
-     * Wraps an element around an existing DOM element
-     * @param wrapper the wrapper element
-     * @param element the existing element
-     */
-    ZoomManager.prototype.wrapElement = function (wrapper, element) {
-        element.parentNode.insertBefore(wrapper, element);
-        wrapper.appendChild(element);
-    };
-    return ZoomManager;
-}());
 var BgaAnimation = /** @class */ (function () {
     function BgaAnimation(animationFunction, settings) {
         this.animationFunction = animationFunction;
@@ -464,29 +183,6 @@ var BgaSlideToAnimation = /** @class */ (function (_super) {
     }
     return BgaSlideToAnimation;
 }(BgaAnimation));
-/**
- * Just does nothing for the duration
- *
- * @param animationManager the animation manager
- * @param animation a `BgaAnimation` object
- * @returns a promise when animation ends
- */
-function pauseAnimation(animationManager, animation) {
-    var promise = new Promise(function (success) {
-        var _a;
-        var settings = animation.settings;
-        var duration = (_a = settings === null || settings === void 0 ? void 0 : settings.duration) !== null && _a !== void 0 ? _a : 500;
-        setTimeout(function () { return success(); }, duration);
-    });
-    return promise;
-}
-var BgaPauseAnimation = /** @class */ (function (_super) {
-    __extends(BgaPauseAnimation, _super);
-    function BgaPauseAnimation(settings) {
-        return _super.call(this, pauseAnimation, settings) || this;
-    }
-    return BgaPauseAnimation;
-}(BgaAnimation));
 function shouldAnimate(settings) {
     var _a;
     return document.visibilityState !== 'hidden' && !((_a = settings === null || settings === void 0 ? void 0 : settings.game) === null || _a === void 0 ? void 0 : _a.instantaneousMode);
@@ -582,6 +278,15 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
         if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
     }
 };
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+};
 var AnimationManager = /** @class */ (function () {
     /**
      * @param game the BGA game class, usually it will be `this`
@@ -624,24 +329,24 @@ var AnimationManager = /** @class */ (function () {
      * @returns the animation promise.
      */
     AnimationManager.prototype.play = function (animation) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l;
         return __awaiter(this, void 0, void 0, function () {
-            var settings, _a;
-            var _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+            var settings, _m;
             return __generator(this, function (_o) {
                 switch (_o.label) {
                     case 0:
                         animation.played = animation.playWhenNoAnimation || this.animationsActive();
                         if (!animation.played) return [3 /*break*/, 2];
                         settings = animation.settings;
-                        (_b = settings.animationStart) === null || _b === void 0 ? void 0 : _b.call(settings, animation);
-                        (_c = settings.element) === null || _c === void 0 ? void 0 : _c.classList.add((_d = settings.animationClass) !== null && _d !== void 0 ? _d : 'bga-animations_animated');
-                        animation.settings = __assign(__assign({}, animation.settings), { duration: (_f = (_e = this.settings) === null || _e === void 0 ? void 0 : _e.duration) !== null && _f !== void 0 ? _f : 500, scale: (_h = (_g = this.zoomManager) === null || _g === void 0 ? void 0 : _g.zoom) !== null && _h !== void 0 ? _h : undefined });
-                        _a = animation;
+                        (_a = settings.animationStart) === null || _a === void 0 ? void 0 : _a.call(settings, animation);
+                        (_b = settings.element) === null || _b === void 0 ? void 0 : _b.classList.add((_c = settings.animationClass) !== null && _c !== void 0 ? _c : 'bga-animations_animated');
+                        animation.settings = __assign(__assign({}, animation.settings), { duration: (_e = (_d = this.settings) === null || _d === void 0 ? void 0 : _d.duration) !== null && _e !== void 0 ? _e : 500, scale: (_g = (_f = this.zoomManager) === null || _f === void 0 ? void 0 : _f.zoom) !== null && _g !== void 0 ? _g : undefined });
+                        _m = animation;
                         return [4 /*yield*/, animation.animationFunction(this, animation)];
                     case 1:
-                        _a.result = _o.sent();
-                        (_k = (_j = animation.settings).animationEnd) === null || _k === void 0 ? void 0 : _k.call(_j, animation);
-                        (_l = settings.element) === null || _l === void 0 ? void 0 : _l.classList.remove((_m = settings.animationClass) !== null && _m !== void 0 ? _m : 'bga-animations_animated');
+                        _m.result = _o.sent();
+                        (_j = (_h = animation.settings).animationEnd) === null || _j === void 0 ? void 0 : _j.call(_h, animation);
+                        (_k = settings.element) === null || _k === void 0 ? void 0 : _k.classList.remove((_l = settings.animationClass) !== null && _l !== void 0 ? _l : 'bga-animations_animated');
                         return [3 /*break*/, 3];
                     case 2: return [2 /*return*/, Promise.resolve(animation)];
                     case 3: return [2 /*return*/];
@@ -736,6 +441,39 @@ var AnimationManager = /** @class */ (function () {
     };
     return AnimationManager;
 }());
+function sortFunction() {
+    var sortedFields = [];
+    for (var _i = 0; _i < arguments.length; _i++) {
+        sortedFields[_i] = arguments[_i];
+    }
+    return function (a, b) {
+        for (var i = 0; i < sortedFields.length; i++) {
+            var direction = 1;
+            var field = sortedFields[i];
+            if (field[0] == '-') {
+                direction = -1;
+                field = field.substring(1);
+            }
+            else if (field[0] == '+') {
+                field = field.substring(1);
+            }
+            var type = typeof a[field];
+            if (type === 'string') {
+                var compare = a[field].localeCompare(b[field]);
+                if (compare !== 0) {
+                    return compare;
+                }
+            }
+            else if (type === 'number') {
+                var compare = (a[field] - b[field]) * direction;
+                if (compare !== 0) {
+                    return compare * direction;
+                }
+            }
+        }
+        return 0;
+    };
+}
 /**
  * The abstract stock. It shouldn't be used directly, use stocks that extends it.
  */
@@ -943,11 +681,11 @@ var CardStock = /** @class */ (function () {
      * @param settings a `AddCardSettings` object
      * @param shift if number, the number of milliseconds between each card. if true, chain animations
      */
-    CardStock.prototype.addCards = function (cards_1, animation_1, settings_1) {
-        return __awaiter(this, arguments, void 0, function (cards, animation, settings, shift) {
+    CardStock.prototype.addCards = function (cards, animation, settings, shift) {
+        if (shift === void 0) { shift = false; }
+        return __awaiter(this, void 0, void 0, function () {
             var promises, result, others, _loop_2, i, results;
             var _this = this;
-            if (shift === void 0) { shift = false; }
             return __generator(this, function (_a) {
                 switch (_a.label) {
                     case 0:
@@ -1196,9 +934,9 @@ var CardStock = /** @class */ (function () {
      * @param fromElement The HTMLElement to animate from.
      */
     CardStock.prototype.animationFromElement = function (element, fromRect, settings) {
+        var _a;
         return __awaiter(this, void 0, void 0, function () {
             var side, cardSides_1, animation, result;
-            var _a;
             return __generator(this, function (_b) {
                 switch (_b.label) {
                     case 0:
@@ -1301,8 +1039,9 @@ var SlideAndBackAnimation = /** @class */ (function (_super) {
 var Deck = /** @class */ (function (_super) {
     __extends(Deck, _super);
     function Deck(manager, element, settings) {
+        var _this = this;
         var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
-        var _this = _super.call(this, manager, element) || this;
+        _this = _super.call(this, manager, element) || this;
         _this.manager = manager;
         _this.element = element;
         element.classList.add('deck');
@@ -1418,11 +1157,11 @@ var Deck = /** @class */ (function (_super) {
      * @param fakeCardSetter a function to generate a fake card for animation. Required if the card id is not based on a numerci `id` field, or if you want to set custom card back
      * @returns promise when animation ends
      */
-    Deck.prototype.shuffle = function () {
-        return __awaiter(this, arguments, void 0, function (animatedCardsMax, fakeCardSetter) {
+    Deck.prototype.shuffle = function (animatedCardsMax, fakeCardSetter) {
+        if (animatedCardsMax === void 0) { animatedCardsMax = 10; }
+        return __awaiter(this, void 0, void 0, function () {
             var animatedCards, elements, i, newCard, newElement;
             var _this = this;
-            if (animatedCardsMax === void 0) { animatedCardsMax = 10; }
             return __generator(this, function (_a) {
                 switch (_a.label) {
                     case 0:
@@ -1467,8 +1206,9 @@ var LineStock = /** @class */ (function (_super) {
      * @param settings a `LineStockSettings` object
      */
     function LineStock(manager, element, settings) {
+        var _this = this;
         var _a, _b, _c, _d;
-        var _this = _super.call(this, manager, element, settings) || this;
+        _this = _super.call(this, manager, element, settings) || this;
         _this.manager = manager;
         _this.element = element;
         element.classList.add('line-stock');
@@ -1491,8 +1231,9 @@ var SlotStock = /** @class */ (function (_super) {
      * @param settings a `SlotStockSettings` object
      */
     function SlotStock(manager, element, settings) {
+        var _this = this;
         var _a, _b;
-        var _this = _super.call(this, manager, element, settings) || this;
+        _this = _super.call(this, manager, element, settings) || this;
         _this.manager = manager;
         _this.element = element;
         _this.slotsIds = [];
@@ -1607,6 +1348,127 @@ var SlotStock = /** @class */ (function (_super) {
     return SlotStock;
 }(LineStock));
 /**
+ * A stock with button to scroll left/right if content is bigger than available width
+ */
+var ScrollableStock = /** @class */ (function (_super) {
+    __extends(ScrollableStock, _super);
+    /**
+     * @param manager the card manager
+     * @param element the stock element (should be an empty HTML Element)
+     * @param settings a `SlotStockSettings` object
+     */
+    function ScrollableStock(manager, elementWrapper, settings) {
+        var _this = this;
+        var _a, _b, _c, _d, _e;
+        _this = _super.call(this, manager, elementWrapper, settings) || this;
+        _this.manager = manager;
+        elementWrapper.classList.add('scrollable-stock');
+        elementWrapper.dataset.center = ((_a = settings.center) !== null && _a !== void 0 ? _a : true).toString();
+        elementWrapper.style.setProperty('--button-gap', (_b = settings.buttonGap) !== null && _b !== void 0 ? _b : '0');
+        elementWrapper.style.setProperty('--gap', (_c = settings.gap) !== null && _c !== void 0 ? _c : '8px');
+        _this.scrollStep = (_d = settings.scrollStep) !== null && _d !== void 0 ? _d : 100;
+        elementWrapper.dataset.scrollbarVisible = ((_e = settings.scrollbarVisible) !== null && _e !== void 0 ? _e : true).toString();
+        elementWrapper.appendChild(_this.createButton('left', settings.leftButton));
+        _this.element = document.createElement('div');
+        _this.element.classList.add('scrollable-stock-inner');
+        elementWrapper.appendChild(_this.element);
+        elementWrapper.appendChild(_this.createButton('right', settings.rightButton));
+        return _this;
+    }
+    ScrollableStock.prototype.createButton = function (side, settings) {
+        var _a;
+        var _this = this;
+        var _b;
+        var button = document.createElement('button');
+        button.type = 'button';
+        (_a = button.classList).add.apply(_a, __spreadArray([side], ((_b = settings.classes) !== null && _b !== void 0 ? _b : []), false));
+        if (settings.html) {
+            button.innerHTML = settings.html;
+        }
+        button.addEventListener('click', function () { return _this.scroll(side); });
+        return button;
+    };
+    ScrollableStock.prototype.scroll = function (side) {
+        this.element.scrollBy({
+            left: this.scrollStep * (side === 'left' ? -1 : 1),
+            behavior: 'smooth'
+        });
+    };
+    return ScrollableStock;
+}(CardStock));
+var HandStock = /** @class */ (function (_super) {
+    __extends(HandStock, _super);
+    function HandStock(manager, element, settings) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        _this = _super.call(this, manager, element, settings) || this;
+        _this.manager = manager;
+        _this.element = element;
+        element.classList.add('hand-stock');
+        element.style.setProperty('--card-overlap', (_a = settings.cardOverlap) !== null && _a !== void 0 ? _a : '60px');
+        element.style.setProperty('--card-shift', (_b = settings.cardShift) !== null && _b !== void 0 ? _b : '15px');
+        element.style.setProperty('--card-inclination', "".concat((_c = settings.inclination) !== null && _c !== void 0 ? _c : 12, "deg"));
+        _this.inclination = (_d = settings.inclination) !== null && _d !== void 0 ? _d : 4;
+        return _this;
+    }
+    HandStock.prototype.addCard = function (card, animation, settings) {
+        var promise = _super.prototype.addCard.call(this, card, animation, settings);
+        this.updateAngles();
+        return promise;
+    };
+    HandStock.prototype.cardRemoved = function (card) {
+        _super.prototype.cardRemoved.call(this, card);
+        this.updateAngles();
+    };
+    HandStock.prototype.updateAngles = function () {
+        var _this = this;
+        var middle = (this.cards.length - 1) / 2;
+        this.cards.forEach(function (card, index) {
+            var middleIndex = index - middle;
+            var cardElement = _this.getCardElement(card);
+            cardElement.style.setProperty('--hand-stock-middle-index', "".concat(middleIndex));
+            cardElement.style.setProperty('--hand-stock-middle-index-abs', "".concat(Math.abs(middleIndex)));
+        });
+    };
+    return HandStock;
+}(CardStock));
+/**
+ * A stock with manually placed cards
+ */
+var ManualPositionStock = /** @class */ (function (_super) {
+    __extends(ManualPositionStock, _super);
+    /**
+     * @param manager the card manager
+     * @param element the stock element (should be an empty HTML Element)
+     */
+    function ManualPositionStock(manager, element, settings, updateDisplay) {
+        var _this = _super.call(this, manager, element, settings) || this;
+        _this.manager = manager;
+        _this.element = element;
+        _this.updateDisplay = updateDisplay;
+        element.classList.add('manual-position-stock');
+        return _this;
+    }
+    /**
+     * Add a card to the stock.
+     *
+     * @param card the card to add
+     * @param animation a `CardAnimation` object
+     * @param settings a `AddCardSettings` object
+     * @returns the promise when the animation is done (true if it was animated, false if it wasn't)
+     */
+    ManualPositionStock.prototype.addCard = function (card, animation, settings) {
+        var promise = _super.prototype.addCard.call(this, card, animation, settings);
+        this.updateDisplay(this.element, this.getCards(), card, this);
+        return promise;
+    };
+    ManualPositionStock.prototype.cardRemoved = function (card) {
+        _super.prototype.cardRemoved.call(this, card);
+        this.updateDisplay(this.element, this.getCards(), card, this);
+    };
+    return ManualPositionStock;
+}(CardStock));
+/**
  * A stock to make cards disappear (to automatically remove discarded cards, or to represent a bag)
  */
 var VoidStock = /** @class */ (function (_super) {
@@ -1657,6 +1519,57 @@ var VoidStock = /** @class */ (function (_super) {
         }
     };
     return VoidStock;
+}(CardStock));
+var AllVisibleDeck = /** @class */ (function (_super) {
+    __extends(AllVisibleDeck, _super);
+    function AllVisibleDeck(manager, element, settings) {
+        var _this = this;
+        var _a;
+        _this = _super.call(this, manager, element, settings) || this;
+        _this.manager = manager;
+        _this.element = element;
+        element.classList.add('all-visible-deck');
+        var cardWidth = _this.manager.getCardWidth();
+        var cardHeight = _this.manager.getCardHeight();
+        if (cardWidth && cardHeight) {
+            _this.element.style.setProperty('--width', "".concat(cardWidth, "px"));
+            _this.element.style.setProperty('--height', "".concat(cardHeight, "px"));
+        }
+        else {
+            throw new Error("You need to set cardWidth and cardHeight in the card manager to use Deck.");
+        }
+        element.style.setProperty('--shift', (_a = settings.shift) !== null && _a !== void 0 ? _a : '3px');
+        return _this;
+    }
+    AllVisibleDeck.prototype.addCard = function (card, animation, settings) {
+        var promise;
+        var order = this.cards.length;
+        promise = _super.prototype.addCard.call(this, card, animation, settings);
+        var cardId = this.manager.getId(card);
+        var cardDiv = document.getElementById(cardId);
+        cardDiv.style.setProperty('--order', '' + order);
+        this.element.style.setProperty('--tile-count', '' + this.cards.length);
+        return promise;
+    };
+    /**
+     * Set opened state. If true, all cards will be entirely visible.
+     *
+     * @param opened indicate if deck must be always opened. If false, will open only on hover/touch
+     */
+    AllVisibleDeck.prototype.setOpened = function (opened) {
+        this.element.classList.toggle('opened', opened);
+    };
+    AllVisibleDeck.prototype.cardRemoved = function (card) {
+        var _this = this;
+        _super.prototype.cardRemoved.call(this, card);
+        this.cards.forEach(function (c, index) {
+            var cardId = _this.manager.getId(c);
+            var cardDiv = document.getElementById(cardId);
+            cardDiv.style.setProperty('--order', '' + index);
+        });
+        this.element.style.setProperty('--tile-count', '' + this.cards.length);
+    };
+    return AllVisibleDeck;
 }(CardStock));
 var CardManager = /** @class */ (function () {
     /**
@@ -1867,479 +1780,16 @@ var CardManager = /** @class */ (function () {
     };
     return CardManager;
 }());
-var CardsManager = /** @class */ (function (_super) {
-    __extends(CardsManager, _super);
-    function CardsManager(game) {
-        var _this = _super.call(this, game, {
-            getId: function (card) { return "card-".concat(card.id); },
-            setupDiv: function (card, div) {
-                div.dataset.cardId = '' + card.id;
-            },
-            setupFrontDiv: function (card, div) {
-                div.dataset.color = '' + card.color;
-                div.dataset.number = '' + card.number;
-            },
-            isCardVisible: function (card) { return Boolean(card.number); },
-        }) || this;
-        _this.game = game;
-        return _this;
-    }
-    return CardsManager;
-}(CardManager));
-var ObjectivesManager = /** @class */ (function (_super) {
-    __extends(ObjectivesManager, _super);
-    function ObjectivesManager(game) {
-        var _this = _super.call(this, game, {
-            getId: function (card) { return "objective-".concat(card); },
-            setupDiv: function (card, div) {
-                div.classList.add('objective');
-                game.setTooltip(div.id, _this.getTooltip(card));
-            },
-            setupFrontDiv: function (card, div) {
-                div.dataset.number = '' + card;
-            },
-            isCardVisible: function () { return true; },
-        }) || this;
-        _this.game = game;
-        return _this;
-    }
-    ObjectivesManager.prototype.getTooltip = function (number) {
-        var message = '';
-        switch (number) {
-            case 1:
-                message = _("(+2) if you have 1 or 3 orange cards.");
-                break;
-            case 2:
-                message = _("(-2) if orange cards are in the scoring column with either value (1) or value (2).");
-                break;
-            case 3:
-                message = _("(+2) if you have 2 or 4 blue cards.");
-                break;
-            case 4:
-                message = _("(+2) if blue is the colour you have the most cards of (or if blue is tied).");
-                break;
-            case 5:
-                message = _("(-2) if you are the player with the least pink cards (or are tied for the least pink cards).");
-                break;
-            case 6:
-                message = _("(+2) if you are the player with the most pink cards (or are tied for the most pink cards).");
-                break;
-            case 7:
-                message = _("(+2) if no colour is on the right of the green column.");
-                break;
-            case 8:
-                message = _("(+2) if green cards are in the scoring column with either value (4) or value (5).");
-                break;
-            case 9:
-                message = _("(+2) if you have more purple cards than orange cards (or the same number).");
-                break;
-            case 10:
-                message = _("(-2) if you are the player with the most purple cards (or are tied for the most purple cards).");
-                break;
-            case 11:
-                message = _("(+2) if you have cards in all 5 colours.");
-                break;
-            case 12:
-                message = _("(+2) if you have exactly 3 colours.");
-                break;
-            case 13:
-                message = _("(-2) if you have at least 1 colour with exactly 3 cards.");
-                break;
-            case 14:
-                message = _("(+2) if you have at least 1 colour with exactly 4 cards.");
-                break;
-        }
-        message = message.replaceAll(/\(([+-]?\d)\)/g, function (a, b) {
-            return "<div class=\"points-circle\" data-negative=\"".concat(Number(b) < 0, "\">").concat(b, "</div>");
-        });
-        return message;
-    };
-    return ObjectivesManager;
-}(CardManager));
-var TableCenter = /** @class */ (function () {
-    function TableCenter(game, gamedatas) {
-        var _this = this;
-        this.game = game;
-        var playersIds = (gamedatas.playerorder.length > 1 ? gamedatas.playerorder : Object.keys(gamedatas.players)).map(function (key) { return Number(key); });
-        var playerCount = playersIds.length;
-        var slotSettings = {
-            wrap: 'nowrap',
-            slotsIds: [],
-            mapCardToSlot: function (card) { return card.locationArg; },
-        };
-        for (var i = 0; i < playerCount; i++) {
-            slotSettings.slotsIds.push(i);
-        }
-        var playerCardsDiv = document.getElementById("player-cards");
-        this.playerCards = new SlotStock(this.game.cardsManager, playerCardsDiv, {
-            wrap: 'nowrap',
-            slotsIds: playersIds,
-            mapCardToSlot: function (card) { return card.locationArg; },
-        });
-        this.tableOver = new SlotStock(this.game.cardsManager, document.getElementById("table-over"), slotSettings);
-        this.tableUnder = new SlotStock(this.game.cardsManager, document.getElementById("table-under"), slotSettings);
-        gamedatas.selected.forEach(function (card) { return _this.playerCards.addCard(card, undefined, { visible: !!card.number }); });
-        this.tableOver.addCards(gamedatas.table);
-        playersIds.forEach(function (playerId) { return playerCardsDiv.querySelector("[data-slot-id=\"".concat(playerId, "\"]")).appendChild(_this.createPlayerBlock(playerId)); });
-        if (!gamedatas.objectives.length) {
-            document.getElementById("objectives").style.display = 'none';
-        }
-        this.objectivesManager = new ObjectivesManager(this.game);
-        this.objectives = new LineStock(this.objectivesManager, document.getElementById("objectives"));
-        this.changeObjectives(gamedatas.objectives);
-    }
-    TableCenter.prototype.createPlayerBlock = function (playerId) {
-        var player = this.game.getPlayer(playerId);
-        var block = document.createElement('div');
-        block.classList.add('player-block');
-        var url = document.getElementById("avatar_".concat(playerId)).src;
-        // ? Custom image : Bga Image
-        //url = url.replace('_32', url.indexOf('data/avatar/defaults') > 0 ? '' : '_184');
-        block.innerHTML = "\n            <div class=\"player-block-avatar\" style=\"background-image: url('".concat(url, "');\"></div>\n            <div class=\"player-block-name\" style=\"color: #").concat(player.color, "\">").concat(player.name, "</div>\n        ");
-        return block;
-    };
-    TableCenter.prototype.setPlacedCard = function (card, currentPlayer) {
-        this.playerCards.addCard(card, currentPlayer ? undefined : { fromElement: document.getElementById("player-table-".concat(card.locationArg)) }, { visible: !!card.number });
-    };
-    TableCenter.prototype.cancelPlacedCard = function (card) {
-        this.playerCards.removeCard(card);
-    };
-    TableCenter.prototype.revealCards = function (cards) {
-        var _this = this;
-        cards.forEach(function (card) { return _this.playerCards.setCardVisible(card, true); });
-    };
-    TableCenter.prototype.placeCardUnder = function (playerId, card) {
-        this.tableUnder.addCard(card);
-        document.getElementById("table-under").querySelector("[data-slot-id=\"".concat(card.locationArg, "\"]")).appendChild(this.createPlayerBlock(playerId));
-    };
-    TableCenter.prototype.moveTableLine = function () {
-        this.tableOver.addCards(this.tableUnder.getCards());
-        Array.from(document.querySelectorAll("#table-under .player-block")).forEach(function (elem) { return elem.remove(); });
-    };
-    TableCenter.prototype.changeObjectives = function (objectives) {
-        if (objectives.length) {
-            document.getElementById("objectives").style.removeProperty('display');
-        }
-        this.objectives.removeAll();
-        this.objectives.addCards(objectives);
-    };
-    return TableCenter;
-}());
-var isDebug = window.location.host == 'studio.boardgamearena.com' || window.location.hash.indexOf('debug') > -1;
-;
-var log = isDebug ? console.log.bind(window.console) : function () { };
-var PlayerTable = /** @class */ (function () {
-    function PlayerTable(game, player, costs) {
-        var _this = this;
-        this.game = game;
-        this.scores = [];
-        this.playerId = Number(player.id);
-        this.currentPlayer = this.playerId == this.game.getPlayerId();
-        var html = "\n        <div id=\"player-table-".concat(this.playerId, "\" class=\"player-table\" style=\"--player-color: #").concat(player.color, ";\">\n            <div class=\"name-wrapper\">").concat(player.name, "</div>\n        ");
-        if (this.currentPlayer) {
-            html += "\n            <div class=\"block-with-text hand-wrapper\">\n                <div class=\"block-label\">".concat(_('Your hand'), "</div>\n                <div id=\"player-table-").concat(this.playerId, "-hand\" class=\"hand cards\"></div>\n            </div>");
-        }
-        html += "<div class=\"score cards\">";
-        for (var i = 0; i < 5; i++) {
-            html += "\n            <div class=\"score-card-wrapper\">\n                <div id=\"player-table-".concat(this.playerId, "-score").concat(i, "\" class=\"score card\"></div>\n                <div id=\"player-table-").concat(this.playerId, "-score").concat(i, "-cards\" class=\"cards\"></div>\n            </div>");
-        }
-        html += "\n            </div>\n        </div>\n        ";
-        dojo.place(html, document.getElementById('tables'));
-        if (this.currentPlayer) {
-            var handDiv_1 = document.getElementById("player-table-".concat(this.playerId, "-hand"));
-            this.hand = new LineStock(this.game.cardsManager, handDiv_1, {
-                sort: function (a, b) { return a.number - b.number; },
-            });
-            this.hand.onCardClick = function (card) {
-                if (handDiv_1.classList.contains('bga-cards_selectable-stock')) {
-                    _this.game.onHandCardClick(card);
-                    //this.hand.getCards().forEach(c => this.hand.getCardElement(c).classList.toggle('selected', c.id == card.id));
-                }
-            };
-            this.hand.addCards(player.hand);
-        }
-        if (costs) {
-            this.setCosts(costs);
-        }
-        for (var i = 0; i < 5; i++) {
-            var scoreDiv = document.getElementById("player-table-".concat(this.playerId, "-score").concat(i, "-cards"));
-            this.scores[i] = new LineStock(this.game.cardsManager, scoreDiv, {
-                direction: 'column',
-            });
-            scoreDiv.style.setProperty('--card-overlap', '125px');
-            this.scores[i].addCards(player.scoresCards[i]);
-        }
-    }
-    PlayerTable.prototype.setSelectable = function (selectable) {
-        this.hand.setSelectionMode(selectable ? 'single' : 'none');
-    };
-    PlayerTable.prototype.newRound = function (costs) {
-        for (var i = 0; i < 5; i++) {
-            if (this.currentPlayer) {
-                this.hand.addCards(this.scores[i].getCards());
-            }
-            else {
-                this.scores[i].removeAll();
-            }
-        }
-        this.setCosts(costs);
-    };
-    PlayerTable.prototype.setCosts = function (costs) {
-        for (var i = 0; i < 5; i++) {
-            document.getElementById("player-table-".concat(this.playerId, "-score").concat(i)).dataset.cost = '' + costs[i];
-        }
-    };
-    PlayerTable.prototype.placeScoreCard = function (card) {
-        this.scores[card.locationArg].addCard(card);
-    };
-    return PlayerTable;
-}());
-var ANIMATION_MS = 500;
-var ACTION_TIMER_DURATION = 5;
-var LOCAL_STORAGE_ZOOM_KEY = 'MindUp-zoom';
-var MindUp = /** @class */ (function () {
-    function MindUp() {
-        this.playersTables = [];
-        this.TOOLTIP_DELAY = document.body.classList.contains('touch-device') ? 1500 : undefined;
-    }
-    /*
-        setup:
-
-        This method must set up the game user interface according to current game situation specified
-        in parameters.
-
-        The method is called each time the game interface is displayed to a player, ie:
-        _ when the game starts
-        _ when a player refreshes the game page (F5)
-
-        "gamedatas" argument contains all datas retrieved by your "getAllDatas" PHP method.
-    */
-    MindUp.prototype.setup = function (gamedatas) {
-        log("Starting game setup");
-        this.bga.gameArea.getElement().insertAdjacentHTML('beforeend', "\n            <div id=\"table\">\n                <div id=\"round-counter-row\">\n                    <div id=\"round-counter-block\">".concat(_("Round number:"), " <span id=\"round-counter\"></span> / 3</div>\n                </div>\n                <div id=\"tables-and-center\">\n                    <div id=\"table-center\">\n                        <div id=\"objectives\" class=\"card-line\"></div>\n                        <div id=\"player-cards\" class=\"card-line label-top\"></div>\n                        <hr/>\n                        <div id=\"table-over\" class=\"card-line\"></div>\n                        <div id=\"table-under\" class=\"card-line label-top\"></div>\n                    </div>\n                    <div id=\"tables\"></div>\n                </div>\n            </div>\n        "));
-        this.gamedatas = gamedatas;
-        log('gamedatas', gamedatas);
-        this.roundCounter = new ebg.counter();
-        this.roundCounter.create("round-counter");
-        this.roundCounter.setValue(gamedatas.roundNumber);
-        this.cardsManager = new CardsManager(this);
-        this.animationManager = new AnimationManager(this);
-        this.tableCenter = new TableCenter(this, gamedatas);
-        this.createPlayerTables(gamedatas);
-        this.zoomManager = new ZoomManager({
-            element: document.getElementById('table'),
-            smooth: false,
-            zoomControls: {
-                color: 'white',
-            },
-            localStorageZoomKey: LOCAL_STORAGE_ZOOM_KEY,
-        });
-        this.setupNotifications();
-        log("Ending game setup");
-    };
-    ///////////////////////////////////////////////////
-    //// Game & client states
-    // onEnteringState: this method is called each time we are entering into a new game state.
-    //                  You can use this method to perform some user interface changes at this moment.
-    //
-    MindUp.prototype.onEnteringState = function (stateName, args) {
-        var _a;
-        log('Entering state: ' + stateName, args.args);
-        switch (stateName) {
-            case 'chooseCard':
-                (_a = this.getCurrentPlayerTable()) === null || _a === void 0 ? void 0 : _a.setSelectable(true);
-                break;
-        }
-    };
-    MindUp.prototype.onLeavingState = function (stateName) {
-        var _a;
-        log('Leaving state: ' + stateName);
-        switch (stateName) {
-            case 'chooseCard':
-                (_a = this.getCurrentPlayerTable()) === null || _a === void 0 ? void 0 : _a.setSelectable(false);
-                break;
-        }
-    };
-    // onUpdateActionButtons: in this method you can manage "action buttons" that are displayed in the
-    //                        action status bar (ie: the HTML links in the status bar).
-    //
-    MindUp.prototype.onUpdateActionButtons = function (stateName, args) {
-        var _this = this;
-        if (stateName === 'chooseCard') {
-            if (!this.bga.players.isCurrentPlayerActive() && Object.keys(this.gamedatas.players).includes('' + this.getPlayerId())) { // ignore spectators
-                this.bga.statusBar.addActionButton(_("I changed my mind"), function () { return _this.bga.actions.performAction('actCancelChooseCard', null, { checkAction: false }); }, { color: 'secondary' });
-            }
-        }
-    };
-    ///////////////////////////////////////////////////
-    //// Utility methods
-    ///////////////////////////////////////////////////
-    MindUp.prototype.setTooltip = function (id, html) {
-        this.bga.gameui.addTooltipHtml(id, html, this.TOOLTIP_DELAY);
-    };
-    MindUp.prototype.setTooltipToClass = function (className, html) {
-        this.bga.gameui.addTooltipHtmlToClass(className, html, this.TOOLTIP_DELAY);
-    };
-    MindUp.prototype.getPlayerId = function () {
-        return this.bga.players.getCurrentPlayerId();
-    };
-    MindUp.prototype.getPlayer = function (playerId) {
-        return Object.values(this.gamedatas.players).find(function (player) { return Number(player.id) == playerId; });
-    };
-    MindUp.prototype.getPlayerTable = function (playerId) {
-        return this.playersTables.find(function (playerTable) { return playerTable.playerId === playerId; });
-    };
-    MindUp.prototype.getCurrentPlayerTable = function () {
-        var _this = this;
-        return this.playersTables.find(function (playerTable) { return playerTable.playerId === _this.getPlayerId(); });
-    };
-    MindUp.prototype.getOrderedPlayers = function (gamedatas) {
-        var _this = this;
-        var players = Object.values(gamedatas.players).sort(function (a, b) { return a.playerNo - b.playerNo; });
-        var playerIndex = players.findIndex(function (player) { return Number(player.id) === _this.bga.players.getCurrentPlayerId(); });
-        var orderedPlayers = playerIndex > 0 ? __spreadArray(__spreadArray([], players.slice(playerIndex), true), players.slice(0, playerIndex), true) : players;
-        return orderedPlayers;
-    };
-    MindUp.prototype.createPlayerTables = function (gamedatas) {
-        var _this = this;
-        var orderedPlayers = this.getOrderedPlayers(gamedatas);
-        orderedPlayers.forEach(function (player) {
-            return _this.createPlayerTable(gamedatas, Number(player.id));
-        });
-    };
-    MindUp.prototype.createPlayerTable = function (gamedatas, playerId) {
-        var table = new PlayerTable(this, gamedatas.players[playerId], gamedatas.costs);
-        this.playersTables.push(table);
-    };
-    MindUp.prototype.setScore = function (playerId, score) {
-        this.bga.playerPanels.getScoreCounter(playerId).toValue(score);
-    };
-    MindUp.prototype.onHandCardClick = function (card) {
-        this.bga.actions.performAction('actChooseCard', { id: card.id }, { checkAction: false });
-    };
-    ///////////////////////////////////////////////////
-    //// Reaction to cometD notifications
-    /*
-        setupNotifications:
-
-        In this method, you associate each of your game notifications with your local method to handle it.
-
-        Note: game notification names correspond to "notifyAllPlayers" and "notifyPlayer" calls in
-                your pylos.game.php file.
-
-    */
-    MindUp.prototype.setupNotifications = function () {
-        //log( 'notifications subscriptions setup' );
-        var _this = this;
-        var notifs = [
-            ['newRound', 1],
-            ['selectedCard', 1],
-            ['delayBeforeReveal', ANIMATION_MS],
-            ['revealCards', ANIMATION_MS * 2],
-            ['placeCardUnder', ANIMATION_MS],
-            ['delayAfterLineUnder', ANIMATION_MS * 2],
-            ['scoreCard', ANIMATION_MS * 2],
-            ['moveTableLine', ANIMATION_MS],
-            ['delayBeforeNewRound', ANIMATION_MS],
-            ['newCard', 1],
-            ['newObjectives', 1],
-        ];
-        notifs.forEach(function (notif) {
-            dojo.subscribe(notif[0], _this, function (notifDetails) {
-                log("notif_".concat(notif[0]), notifDetails.args);
-                var promise = _this["notif_".concat(notif[0])](notifDetails.args);
-                // tell the UI notification ends, if the function returned a promise
-                promise === null || promise === void 0 ? void 0 : promise.then(function () { return _this.notifqueue.onSynchronousNotificationEnd(); });
-            });
-            _this.notifqueue.setSynchronous(notif[0], notif[1]);
-        });
-        if (isDebug) {
-            notifs.forEach(function (notif) {
-                if (!_this["notif_".concat(notif[0])]) {
-                    console.warn("notif_".concat(notif[0], " function is not declared, but listed in setupNotifications"));
-                }
-            });
-            Object.getOwnPropertyNames(MindUp.prototype).filter(function (item) { return item.startsWith('notif_'); }).map(function (item) { return item.slice(6); }).forEach(function (item) {
-                if (!notifs.some(function (notif) { return notif[0] == item; })) {
-                    console.warn("notif_".concat(item, " function is declared, but not listed in setupNotifications"));
-                }
-            });
-        }
-    };
-    MindUp.prototype.notif_newRound = function (args) {
-        this.roundCounter.toValue(args.number);
-        this.playersTables.forEach(function (table) { return table.newRound(args.costs); });
-    };
-    MindUp.prototype.notif_selectedCard = function (args) {
-        var currentPlayer = this.getPlayerId() == args.playerId;
-        if (args.card.number || !currentPlayer) {
-            if (args.cancel) {
-                if (currentPlayer) {
-                    this.getCurrentPlayerTable().hand.addCard(args.card);
-                }
-                else {
-                    this.tableCenter.cancelPlacedCard(args.card);
-                }
-            }
-            else {
-                this.tableCenter.setPlacedCard(args.card, currentPlayer);
-            }
-        }
-    };
-    MindUp.prototype.notif_delayBeforeReveal = function () { };
-    MindUp.prototype.notif_revealCards = function (args) {
-        this.tableCenter.revealCards(args.cards);
-    };
-    MindUp.prototype.notif_placeCardUnder = function (args) {
-        this.tableCenter.placeCardUnder(args.playerId, args.card);
-    };
-    MindUp.prototype.notif_delayAfterLineUnder = function () { };
-    MindUp.prototype.notif_scoreCard = function (args) {
-        this.getPlayerTable(args.playerId).placeScoreCard(args.card);
-        this.setScore(args.playerId, args.playerScore);
-    };
-    MindUp.prototype.notif_moveTableLine = function () {
-        this.tableCenter.moveTableLine();
-    };
-    MindUp.prototype.notif_delayBeforeNewRound = function () { };
-    MindUp.prototype.notif_newCard = function (args) {
-        this.getCurrentPlayerTable().hand.addCard(args.card);
-    };
-    MindUp.prototype.notif_newObjectives = function (args) {
-        this.tableCenter.changeObjectives(args.objectives);
-    };
-    /* This enable to inject translatable styled things to logs or action bar */
-    MindUp.prototype.bgaFormatText = function (log, args) {
-        try {
-            if (log && args && !args.processed) {
-                ['scoredCard', 'cardOver', 'cardUnder', 'addedCard'].forEach(function (attr) {
-                    if ((typeof args[attr] !== 'string' || args[attr][0] !== '<') && args[attr + 'Obj']) {
-                        var obj = args[attr + 'Obj'];
-                        args[attr] = "<strong data-color=\"".concat(obj.color, "\">").concat(obj.number, "</strong>");
-                        if (obj.points != 0) {
-                            args[attr] += " <div class=\"points-circle\" data-negative=\"".concat((obj.points < 0).toString(), "\">").concat(obj.points > 0 ? '+' : '').concat(obj.points, "</div>");
-                        }
-                    }
-                });
-                for (var property in args) {
-                    if (['column', 'incScoreColumn', 'incScoreCard', 'roundNumber', 'totalScore', 'roundScore'].includes(property) && args[property][0] != '<') {
-                        args[property] = "<strong>".concat(_(args[property]), "</strong>");
-                    }
-                }
-            }
-        }
-        catch (e) {
-            console.error(log, args, "Exception thrown", e.stack);
-        }
-        return { log: log, args: args };
-    };
-    return MindUp;
-}());
-define([
-    "dojo", "dojo/_base/declare",
-    "ebg/core/gamegui",
-    "ebg/counter",
-    "ebg/stock"
-], function (dojo, declare) {
-    return declare("bgagame.mindup", ebg.core.gamegui, new MindUp());
+define({
+    CardManager: CardManager,
+    CardStock: CardStock,
+    Deck: Deck,
+    LineStock: LineStock,
+    SlotStock: SlotStock,
+    ScrollableStock: ScrollableStock,
+    HandStock: HandStock,
+    ManualPositionStock: ManualPositionStock,
+    VoidStock: VoidStock,
+    AllVisibleDeck: AllVisibleDeck,
+    sortFunction: sortFunction,
 });

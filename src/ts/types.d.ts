@@ -1,3 +1,6 @@
+import type { CardsManager } from './cards';
+
+declare global {
 /**
  * Your game interfaces
  */
@@ -37,7 +40,8 @@ interface MindUpGamedatas {
     objectives: number[];
 }
 
-interface MindUpGame extends Game {
+interface MindUpGame {
+    bga: Bga<MindUpPlayer>;
     cardsManager: CardsManager;
 
     getPlayerId(): number;
@@ -96,4 +100,6 @@ interface NotifScoredCardArgs extends NotifPlayerCardArgs {
 
 interface NotifNewObjectivesArgs {
     objectives: number[];
+}
+
 }

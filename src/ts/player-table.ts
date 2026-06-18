@@ -1,7 +1,9 @@
-const isDebug = window.location.host == 'studio.boardgamearena.com' || window.location.hash.indexOf('debug') > -1;;
-const log = isDebug ? console.log.bind(window.console) : function () { };
+import { LineStock } from './libs';
 
-class PlayerTable {
+export const isDebug = window.location.host == 'studio.boardgamearena.com' || window.location.hash.indexOf('debug') > -1;;
+export const log = isDebug ? console.log.bind(window.console) : function () { };
+
+export class PlayerTable {
     public playerId: number;
     public hand?: LineStock<Card>;
     public scores: LineStock<Card>[] = [];
@@ -35,7 +37,7 @@ class PlayerTable {
             </div>
         </div>
         `;
-        dojo.place(html, document.getElementById('tables'));
+        document.getElementById('tables').insertAdjacentHTML('beforeend', html);
 
         if (this.currentPlayer) {
             const handDiv = document.getElementById(`player-table-${this.playerId}-hand`);

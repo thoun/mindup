@@ -1,23 +1,29 @@
+import { AnimationManager, BgaZoom } from './libs';
+import { CardsManager } from './cards';
+import { TableCenter } from './table-center';
+import { PlayerTable, isDebug, log } from './player-table';
+
 const ANIMATION_MS = 500;
 const ACTION_TIMER_DURATION = 5;
 
 const LOCAL_STORAGE_ZOOM_KEY = 'MindUp-zoom';
 
-class MindUp implements MindUpGame {
+export class Game implements MindUpGame {
     public cardsManager: CardsManager;
 
-    private zoomManager: ZoomManager;
+    private zoomManager: BgaZoom.Manager;
     private animationManager: AnimationManager;
     private gamedatas: MindUpGamedatas;
     private tableCenter: TableCenter;
     private playersTables: PlayerTable[] = [];
     private roundCounter: Counter;
 
-    public bga: Bga;
+    public bga: Bga<MindUpPlayer>;
     
     private TOOLTIP_DELAY = document.body.classList.contains('touch-device') ? 1500 : undefined;
 
-    constructor() {
+    constructor(bga: Bga<MindUpPlayer>) {
+        this.bga = bga;
     }
     
     /*
@@ -63,13 +69,12 @@ class MindUp implements MindUpGame {
 
 
         this.cardsManager = new CardsManager(this);
-        this.animationManager = new AnimationManager(this);
+        this.animationManager = new AnimationManager(this.bga.gameui);
         this.tableCenter = new TableCenter(this, gamedatas);
         this.createPlayerTables(gamedatas);
         
-        this.zoomManager = new ZoomManager({
+        this.zoomManager = new BgaZoom.Manager({
             element: document.getElementById('table'),
-            smooth: false,
             zoomControls: {
                 color: 'white',
             },
@@ -194,7 +199,7 @@ class MindUp implements MindUpGame {
     setupNotifications() {
         //log( 'notifications subscriptions setup' );
 
-        const notifs = [
+        const notifs: [string, number][] = [
             ['newRound', 1],
             ['selectedCard', 1],
             ['delayBeforeReveal', ANIMATION_MS],
@@ -215,9 +220,9 @@ class MindUp implements MindUpGame {
                 const promise = this[`notif_${notif[0]}`](notifDetails.args);
 
                 // tell the UI notification ends, if the function returned a promise
-                promise?.then(() => (this as any).notifqueue.onSynchronousNotificationEnd());
+                promise?.then(() => this.bga.gameui.notifqueue.onSynchronousNotificationEnd());
             });
-            (this as any).notifqueue.setSynchronous(notif[0], notif[1]);
+            this.bga.gameui.notifqueue.setSynchronous(notif[0], notif[1]);
         });
 
         if (isDebug) {
@@ -227,7 +232,7 @@ class MindUp implements MindUpGame {
                 }
             });
 
-            Object.getOwnPropertyNames(MindUp.prototype).filter(item => item.startsWith('notif_')).map(item => item.slice(6)).forEach(item => {
+            Object.getOwnPropertyNames(Game.prototype).filter(item => item.startsWith('notif_')).map(item => item.slice(6)).forEach(item => {
                 if (!notifs.some(notif => notif[0] == item)) {
                     console.warn(`notif_${item} function is declared, but not listed in setupNotifications`);
                 }

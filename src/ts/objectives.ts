@@ -1,6 +1,8 @@
-class ObjectivesManager extends CardManager<number> {
-    constructor (public game: MindUpGame) {
-        super(game, {
+import { CardManager } from './libs';
+
+export class ObjectivesManager extends CardManager<number> {
+    constructor (game: MindUpGame) {
+        super(game.bga.gameui, {
             getId: (card) => `objective-${card}`,
             setupDiv: (card: number, div: HTMLElement) => { 
                 div.classList.add('objective');
