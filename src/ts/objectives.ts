@@ -1,11 +1,16 @@
-import { CardManager } from './libs';
+import { BgaCards } from './libs';
 
-export class ObjectivesManager extends CardManager<number> {
+export class ObjectivesManager extends BgaCards.Manager<number> {
     constructor (game: MindUpGame) {
-        super(game.bga.gameui, {
-            getId: (card) => `objective-${card}`,
+        super({
+            type: 'objective',
+            animationManager: game.animationManager,
+            cardWidth: 100,
+            cardHeight: 152,
+            cardBorderRadius: '8px',
+            getId: card => card,
             setupDiv: (card: number, div: HTMLElement) => { 
-                div.classList.add('objective');
+                div.classList.add('card');
                 game.setTooltip(div.id, this.getTooltip(card));
             },
             setupFrontDiv: (card: number, div: HTMLElement) => { 

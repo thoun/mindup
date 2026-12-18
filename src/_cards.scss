@@ -1,3 +1,5 @@
+@use 'sass:math';
+
 .card {
     display: inline-block;
     position: relative;
@@ -11,8 +13,8 @@
       filter: contrast(0.6);
     }
 
-    .card-sides {
-        .card-side {
+    .bga-cards_card-sides {
+        .bga-cards_card-side {
             border-radius: 8px;
 
             &>* {
@@ -32,18 +34,15 @@
         }
     }
 
-    &.bga-cards_selectable-card {
+    .bga-cards_card-side.bga-cards_selectable-card {
+        outline: none;
         box-shadow: 0 0 3px 3px white;
-
-        /*.card-side {
-            box-shadow: unset;
-        }*/
     }
 
     @for $line from 0 through 5 {
         @for $col from 1 through 10 {
             .front[data-number="#{$line * 10 + $col}"] {
-                background-position: #{($col - 1) * 100% / 9} #{$line * 100% / 5};
+                background-position: #{math.div(($col - 1) * 100%, 9)} #{math.div($line * 100%, 5)};
             }
         }
     }
@@ -54,14 +53,14 @@
 
         @for $cost from 1 through 5 {
             &[data-cost="#{$cost}"] {
-                background-position-x: #{($cost - 1) * 100% / 4};
+                background-position-x: #{math.div(($cost - 1) * 100%, 4)};
             }
         }
     }
 
     &.objective {
-        .card-sides {
-            .card-side {
+        .bga-cards_card-sides {
+            .bga-cards_card-side {
                 border-radius: 8px;
 
                 &>* {
@@ -75,7 +74,7 @@
 
                     @for $number from 1 through 14 {
                         &[data-number="#{$number}"] {
-                            background-position-x: #{($number - 1) * 100% / 13};
+                            background-position-x: #{math.div(($number - 1) * 100%, 13)};
                         }
                     }
                 }

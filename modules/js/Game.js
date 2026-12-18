@@ -1,18 +1,15 @@
+const BgaAnimations = await globalThis.importEsmLib('bga-animations', '1.x');
+const BgaCards = await globalThis.importEsmLib('bga-cards', '1.x');
 const BgaZoom = await globalThis.importEsmLib('bga-zoom', '1.x');
-// Load the remaining pinned unofficial libraries from local AMD modules.
-const [BgaAnimations, BgaCards] = await globalThis.importDojoLibs([
-    g_gamethemeurl + 'modules/js/bga-animations.js',
-    g_gamethemeurl + 'modules/js/bga-cards.js',
-]);
-const AnimationManager = BgaAnimations.AnimationManager;
-const CardManager = BgaCards.CardManager;
-const LineStock = BgaCards.LineStock;
-const SlotStock = BgaCards.SlotStock;
 
-class CardsManager extends CardManager {
+class CardsManager extends BgaCards.Manager {
     constructor(game) {
-        super(game.bga.gameui, {
-            getId: (card) => `card-${card.id}`,
+        super({
+            type: 'card',
+            animationManager: game.animationManager,
+            cardWidth: 100,
+            cardHeight: 152,
+            cardBorderRadius: '8px',
             setupDiv: (card, div) => {
                 div.dataset.cardId = '' + card.id;
             },
@@ -25,12 +22,17 @@ class CardsManager extends CardManager {
     }
 }
 
-class ObjectivesManager extends CardManager {
+class ObjectivesManager extends BgaCards.Manager {
     constructor(game) {
-        super(game.bga.gameui, {
-            getId: (card) => `objective-${card}`,
+        super({
+            type: 'objective',
+            animationManager: game.animationManager,
+            cardWidth: 100,
+            cardHeight: 152,
+            cardBorderRadius: '8px',
+            getId: card => card,
             setupDiv: (card, div) => {
-                div.classList.add('objective');
+                div.classList.add('card');
                 game.setTooltip(div.id, this.getTooltip(card));
             },
             setupFrontDiv: (card, div) => {
@@ -106,21 +108,21 @@ class TableCenter {
             slotSettings.slotsIds.push(i);
         }
         const playerCardsDiv = document.getElementById(`player-cards`);
-        this.playerCards = new SlotStock(this.game.cardsManager, playerCardsDiv, {
+        this.playerCards = new BgaCards.SlotStock(this.game.cardsManager, playerCardsDiv, {
             wrap: 'nowrap',
             slotsIds: playersIds,
             mapCardToSlot: card => card.locationArg,
         });
-        this.tableOver = new SlotStock(this.game.cardsManager, document.getElementById(`table-over`), slotSettings);
-        this.tableUnder = new SlotStock(this.game.cardsManager, document.getElementById(`table-under`), slotSettings);
-        gamedatas.selected.forEach(card => this.playerCards.addCard(card, undefined, { visible: !!card.number }));
+        this.tableOver = new BgaCards.SlotStock(this.game.cardsManager, document.getElementById(`table-over`), slotSettings);
+        this.tableUnder = new BgaCards.SlotStock(this.game.cardsManager, document.getElementById(`table-under`), slotSettings);
+        this.playerCards.addCards(gamedatas.selected);
         this.tableOver.addCards(gamedatas.table);
         playersIds.forEach(playerId => playerCardsDiv.querySelector(`[data-slot-id="${playerId}"]`).appendChild(this.createPlayerBlock(playerId)));
         if (!gamedatas.objectives.length) {
             document.getElementById(`objectives`).style.display = 'none';
         }
         this.objectivesManager = new ObjectivesManager(this.game);
-        this.objectives = new LineStock(this.objectivesManager, document.getElementById(`objectives`));
+        this.objectives = new BgaCards.LineStock(this.objectivesManager, document.getElementById(`objectives`));
         this.changeObjectives(gamedatas.objectives);
     }
     createPlayerBlock(playerId) {
@@ -137,7 +139,7 @@ class TableCenter {
         return block;
     }
     setPlacedCard(card, currentPlayer) {
-        this.playerCards.addCard(card, currentPlayer ? undefined : { fromElement: document.getElementById(`player-table-${card.locationArg}`) }, { visible: !!card.number });
+        this.playerCards.addCard(card, currentPlayer ? undefined : { fromElement: document.getElementById(`player-table-${card.locationArg}`) });
     }
     cancelPlacedCard(card) {
         this.playerCards.removeCard(card);
@@ -197,13 +199,12 @@ class PlayerTable {
         document.getElementById('tables').insertAdjacentHTML('beforeend', html);
         if (this.currentPlayer) {
             const handDiv = document.getElementById(`player-table-${this.playerId}-hand`);
-            this.hand = new LineStock(this.game.cardsManager, handDiv, {
+            this.hand = new BgaCards.LineStock(this.game.cardsManager, handDiv, {
                 sort: (a, b) => a.number - b.number,
             });
             this.hand.onCardClick = (card) => {
-                if (handDiv.classList.contains('bga-cards_selectable-stock')) {
+                if (this.hand.isSelectable(card)) {
                     this.game.onHandCardClick(card);
-                    //this.hand.getCards().forEach(c => this.hand.getCardElement(c).classList.toggle('selected', c.id == card.id));
                 }
             };
             this.hand.addCards(player.hand);
@@ -213,7 +214,7 @@ class PlayerTable {
         }
         for (let i = 0; i < 5; i++) {
             const scoreDiv = document.getElementById(`player-table-${this.playerId}-score${i}-cards`);
-            this.scores[i] = new LineStock(this.game.cardsManager, scoreDiv, {
+            this.scores[i] = new BgaCards.LineStock(this.game.cardsManager, scoreDiv, {
                 direction: 'column',
             });
             scoreDiv.style.setProperty('--card-overlap', '125px');
@@ -245,7 +246,6 @@ class PlayerTable {
 }
 
 const ANIMATION_MS = 500;
-const ACTION_TIMER_DURATION = 5;
 const LOCAL_STORAGE_ZOOM_KEY = 'MindUp-zoom';
 class Game {
     constructor(bga) {
@@ -289,8 +289,11 @@ class Game {
         this.roundCounter = new ebg.counter();
         this.roundCounter.create(`round-counter`);
         this.roundCounter.setValue(gamedatas.roundNumber);
+        this.animationManager = new BgaAnimations.Manager({
+            duration: ANIMATION_MS,
+            animationsActive: () => this.bga.gameui.bgaAnimationsActive(),
+        });
         this.cardsManager = new CardsManager(this);
-        this.animationManager = new AnimationManager(this.bga.gameui);
         this.tableCenter = new TableCenter(this, gamedatas);
         this.createPlayerTables(gamedatas);
         this.zoomManager = new BgaZoom.Manager({

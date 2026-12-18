@@ -42,14 +42,6 @@ anymatch@~3.1.2:
     normalize-path "^3.0.0"
     picomatch "^2.0.4"
 
-bga-animations@thoun/bga-animations#1.0.2:
-  version "1.0.0"
-  resolved "git+ssh://git@github.com/thoun/bga-animations.git#74a2aa97bc5367a84965aed6b4903d46a024b43e"
-
-bga-cards@thoun/bga-cards#2.0.2:
-  version "2.0.2"
-  resolved "git+ssh://git@github.com/thoun/bga-cards.git#6756442df930b3a6c12a80b24197a8dadbfac02c"
-
 bga-help@thoun/bga-help#1.0.0:
   version "1.0.0"
   resolved "git+ssh://git@github.com/thoun/bga-help.git#ccd1dcea174006d7b64755ee09ca9484f783254d"

@@ -1,10 +1,9 @@
-import { AnimationManager, BgaZoom } from './libs';
+import { BgaAnimations, BgaZoom } from './libs';
 import { CardsManager } from './cards';
 import { TableCenter } from './table-center';
 import { PlayerTable, isDebug, log } from './player-table';
 
 const ANIMATION_MS = 500;
-const ACTION_TIMER_DURATION = 5;
 
 const LOCAL_STORAGE_ZOOM_KEY = 'MindUp-zoom';
 
@@ -12,7 +11,7 @@ export class Game implements MindUpGame {
     public cardsManager: CardsManager;
 
     private zoomManager: BgaZoom.Manager;
-    private animationManager: AnimationManager;
+    public animationManager: BgaAnimations.Manager;
     private gamedatas: MindUpGamedatas;
     private tableCenter: TableCenter;
     private playersTables: PlayerTable[] = [];
@@ -68,8 +67,11 @@ export class Game implements MindUpGame {
         this.roundCounter.setValue(gamedatas.roundNumber);
 
 
+        this.animationManager = new BgaAnimations.Manager({
+            duration: ANIMATION_MS,
+            animationsActive: () => this.bga.gameui.bgaAnimationsActive(),
+        });
         this.cardsManager = new CardsManager(this);
-        this.animationManager = new AnimationManager(this.bga.gameui);
         this.tableCenter = new TableCenter(this, gamedatas);
         this.createPlayerTables(gamedatas);
         

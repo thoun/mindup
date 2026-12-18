@@ -1,12 +1,12 @@
-import { LineStock } from './libs';
+import { BgaCards } from './libs';
 
 export const isDebug = window.location.host == 'studio.boardgamearena.com' || window.location.hash.indexOf('debug') > -1;;
 export const log = isDebug ? console.log.bind(window.console) : function () { };
 
 export class PlayerTable {
     public playerId: number;
-    public hand?: LineStock<Card>;
-    public scores: LineStock<Card>[] = [];
+    public hand?: BgaCards.LineStock<Card>;
+    public scores: BgaCards.LineStock<Card>[] = [];
 
     private currentPlayer: boolean;
 
@@ -41,13 +41,12 @@ export class PlayerTable {
 
         if (this.currentPlayer) {
             const handDiv = document.getElementById(`player-table-${this.playerId}-hand`);
-            this.hand = new LineStock<Card>(this.game.cardsManager, handDiv, {
+            this.hand = new BgaCards.LineStock<Card>(this.game.cardsManager, handDiv, {
                 sort: (a: Card, b: Card) => a.number - b.number,
             });
             this.hand.onCardClick = (card: Card) => {
-                if (handDiv.classList.contains('bga-cards_selectable-stock')) {
+                if (this.hand.isSelectable(card)) {
                     this.game.onHandCardClick(card);
-                    //this.hand.getCards().forEach(c => this.hand.getCardElement(c).classList.toggle('selected', c.id == card.id));
                 }
             }
             
@@ -60,7 +59,7 @@ export class PlayerTable {
 
         for (let i=0; i<5; i++) {
             const scoreDiv = document.getElementById(`player-table-${this.playerId}-score${i}-cards`);
-            this.scores[i] = new LineStock<Card>(this.game.cardsManager, scoreDiv, {
+            this.scores[i] = new BgaCards.LineStock<Card>(this.game.cardsManager, scoreDiv, {
                 direction: 'column',
             });
             scoreDiv.style.setProperty('--card-overlap', '125px');

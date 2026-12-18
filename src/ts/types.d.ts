@@ -42,6 +42,7 @@ interface MindUpGamedatas {
 
 interface MindUpGame {
     bga: Bga<MindUpPlayer>;
+    animationManager: BgaAnimations.Manager;
     cardsManager: CardsManager;
 
     getPlayerId(): number;

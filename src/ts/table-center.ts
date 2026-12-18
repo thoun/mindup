@@ -1,19 +1,19 @@
-import { LineStock, SlotStock } from './libs';
+import { BgaCards } from './libs';
 import { ObjectivesManager } from './objectives';
 
 export class TableCenter {
-    public playerCards: SlotStock<Card>;
-    public tableOver: SlotStock<Card>;
-    public tableUnder: SlotStock<Card>;
+    public playerCards: BgaCards.SlotStock<Card>;
+    public tableOver: BgaCards.SlotStock<Card>;
+    public tableUnder: BgaCards.SlotStock<Card>;
 
     private objectivesManager: ObjectivesManager;
-    private objectives: LineStock<number>;
+    private objectives: BgaCards.LineStock<number>;
 
     constructor(private game: MindUpGame, gamedatas: MindUpGamedatas) {
         const playersIds = (gamedatas.playerorder.length > 1 ? gamedatas.playerorder : Object.keys(gamedatas.players)).map(key => Number(key));
         const playerCount = playersIds.length;
 
-        const slotSettings: SlotStockSettings<Card> = {
+        const slotSettings: BgaCards.SlotStockSettings<Card> = {
             wrap: 'nowrap',
             slotsIds: [],
             mapCardToSlot: card => card.locationArg,
@@ -23,15 +23,15 @@ export class TableCenter {
         }
 
         const playerCardsDiv = document.getElementById(`player-cards`);
-        this.playerCards = new SlotStock<Card>(this.game.cardsManager, playerCardsDiv, {
+        this.playerCards = new BgaCards.SlotStock<Card>(this.game.cardsManager, playerCardsDiv, {
             wrap: 'nowrap',
             slotsIds: playersIds,
             mapCardToSlot: card => card.locationArg,
         });
-        this.tableOver = new SlotStock<Card>(this.game.cardsManager, document.getElementById(`table-over`), slotSettings);
-        this.tableUnder = new SlotStock<Card>(this.game.cardsManager, document.getElementById(`table-under`), slotSettings);
+        this.tableOver = new BgaCards.SlotStock<Card>(this.game.cardsManager, document.getElementById(`table-over`), slotSettings);
+        this.tableUnder = new BgaCards.SlotStock<Card>(this.game.cardsManager, document.getElementById(`table-under`), slotSettings);
 
-        gamedatas.selected.forEach(card => this.playerCards.addCard(card, undefined, { visible: !!card.number }));
+        this.playerCards.addCards(gamedatas.selected);
         this.tableOver.addCards(gamedatas.table);
 
         playersIds.forEach(playerId => playerCardsDiv.querySelector(`[data-slot-id="${playerId}"]`).appendChild(this.createPlayerBlock(playerId)));
@@ -40,7 +40,7 @@ export class TableCenter {
             document.getElementById(`objectives`).style.display = 'none';
         }
         this.objectivesManager = new ObjectivesManager(this.game);
-        this.objectives = new LineStock<number>(this.objectivesManager, document.getElementById(`objectives`));
+        this.objectives = new BgaCards.LineStock<number>(this.objectivesManager, document.getElementById(`objectives`));
         this.changeObjectives(gamedatas.objectives);
     }
 
@@ -62,9 +62,8 @@ export class TableCenter {
     
     public setPlacedCard(card: Card, currentPlayer: boolean) {
         this.playerCards.addCard(
-            card, 
-            currentPlayer ? undefined : { fromElement: document.getElementById(`player-table-${card.locationArg}`) }, 
-            { visible: !!card.number }
+            card,
+            currentPlayer ? undefined : { fromElement: document.getElementById(`player-table-${card.locationArg}`) }
         );
     }
 
