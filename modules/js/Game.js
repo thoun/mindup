@@ -304,6 +304,12 @@ class Game {
             localStorageZoomKey: LOCAL_STORAGE_ZOOM_KEY,
         });
         this.setupNotifications();
+        // BGA resets the counters to completed-round scores just after setup() returns.
+        queueMicrotask(() => {
+            for (const player of Object.values(gamedatas.players)) {
+                this.bga.playerPanels.getScoreCounter(Number(player.id)).setValue(Number(player.score));
+            }
+        });
         log("Ending game setup");
     }
     ///////////////////////////////////////////////////
